@@ -25,6 +25,22 @@ class Prefs(context: Context) {
         get() = prefs.getInt("exit_node_grace_minutes", 0).coerceIn(0, 120)
         set(value) = prefs.edit().putInt("exit_node_grace_minutes", value.coerceIn(0, 120)).apply()
 
+    var requireCharging: Boolean
+        get() = prefs.getBoolean("require_charging", true)
+        set(value) = prefs.edit().putBoolean("require_charging", value).apply()
+
+    var triggerOnWifi: Boolean
+        get() = prefs.getBoolean("trigger_on_wifi", true)
+        set(value) = prefs.edit().putBoolean("trigger_on_wifi", value).apply()
+
+    var triggerOnCellular: Boolean
+        get() = prefs.getBoolean("trigger_on_cellular", false)
+        set(value) = prefs.edit().putBoolean("trigger_on_cellular", value).apply()
+
+    var minBatteryPercent: Int
+        get() = prefs.getInt("min_battery_percent", 0).coerceIn(0, 100)
+        set(value) = prefs.edit().putInt("min_battery_percent", value.coerceIn(0, 100)).apply()
+
     var webPanelEnabled: Boolean
         get() = prefs.getBoolean("web_panel_enabled", true)
         set(value) = prefs.edit().putBoolean("web_panel_enabled", value).apply()
@@ -46,5 +62,5 @@ class Prefs(context: Context) {
         set(value) = prefs.edit().putInt("charge_alert_percent", value.coerceIn(50, 100)).apply()
 
     val shouldRunService: Boolean
-        get() = isEnabled || webPanelEnabled
+        get() = isEnabled || webPanelEnabled || chargeAlertEnabled
 }

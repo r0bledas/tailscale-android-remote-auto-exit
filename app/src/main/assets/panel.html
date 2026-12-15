@@ -302,6 +302,7 @@
   <div class="status-pills">
     <span id="pillTsIp" class="pill">TS: --</span>
     <span id="pillWifi" class="pill">Wi-Fi: --</span>
+    <span id="pillCell" class="pill">Cell: --</span>
     <span id="pillCharging" class="pill">Power: --</span>
     <span id="pillExit" class="pill">Exit Node: --</span>
     <span id="pillGrace" class="pill" style="display:none;">Grace: --</span>
@@ -329,7 +330,7 @@
   <section class="card">
     <h2>Tailscale Auto Exit &amp; VPN <span id="tsInstalledBadge" class="pill">--</span></h2>
     <label class="check">
-      <span>Auto Exit Node (Charging + Wi-Fi)</span>
+      <span>Enable Auto Exit Node</span>
       <input id="autoExitEnabled" type="checkbox" />
     </label>
     <label class="field">
@@ -339,6 +340,22 @@
     <label class="field">
       Exit Node Grace Period (minutes, 0-120)
       <input id="graceMinutes" type="number" min="0" max="120" value="0" />
+    </label>
+    <label class="check">
+      <span>Require charging</span>
+      <input id="requireCharging" type="checkbox" />
+    </label>
+    <label class="check">
+      <span>Trigger on Wi-Fi</span>
+      <input id="triggerOnWifi" type="checkbox" />
+    </label>
+    <label class="check">
+      <span>Trigger on Cellular / Mobile Data</span>
+      <input id="triggerOnCellular" type="checkbox" />
+    </label>
+    <label class="field">
+      Minimum Battery % (0-100, 0 = any)
+      <input id="minBatteryPercent" type="number" min="0" max="100" value="0" />
     </label>
     <label class="check">
       <span>Connect VPN when triggered</span>
@@ -610,6 +627,7 @@
 
       setPill('pillTsIp', 'TS: ' + (s.tailscaleIp || 'disconnected'), s.tailscaleIp ? 'ok' : 'err');
       setPill('pillWifi', s.wifiConnected ? 'Wi-Fi: ON' : 'Wi-Fi: OFF', s.wifiConnected ? 'ok' : 'warn');
+      setPill('pillCell', s.cellularConnected ? 'Cell: ON' : 'Cell: OFF', s.cellularConnected ? 'ok' : '');
       setPill('pillCharging', s.battery && s.battery.isCharging ? ('Charging (' + s.battery.chargeSource + ')') : 'On Battery', s.battery && s.battery.isCharging ? 'ok' : '');
       setPill('pillExit', s.exitNodeActive ? 'Exit Node: ON' : 'Exit Node: OFF', s.exitNodeActive ? 'ok' : '');
 
@@ -637,6 +655,10 @@
         setIfNotDirty('autoExitEnabled', 'checked', !!s.config.autoExitEnabled);
         setIfNotDirty('exitNodeName', 'value', s.config.exitNodeName || '');
         setIfNotDirty('graceMinutes', 'value', s.config.exitNodeGraceMinutes ?? 0);
+        setIfNotDirty('requireCharging', 'checked', s.config.requireCharging !== false);
+        setIfNotDirty('triggerOnWifi', 'checked', s.config.triggerOnWifi !== false);
+        setIfNotDirty('triggerOnCellular', 'checked', !!s.config.triggerOnCellular);
+        setIfNotDirty('minBatteryPercent', 'value', s.config.minBatteryPercent ?? 0);
         setIfNotDirty('connectVpnOnTrigger', 'checked', !!s.config.connectVpnOnTrigger);
         setIfNotDirty('disconnectVpnOnExit', 'checked', !!s.config.disconnectVpnOnExit);
         setIfNotDirty('chargeAlertEnabled', 'checked', !!s.config.chargeAlertEnabled);
@@ -691,10 +713,14 @@
         enabled: $('autoExitEnabled').checked,
         exitNodeName: $('exitNodeName').value.trim(),
         graceMinutes: Number($('graceMinutes').value || 0),
+        requireCharging: $('requireCharging').checked,
+        triggerOnWifi: $('triggerOnWifi').checked,
+        triggerOnCellular: $('triggerOnCellular').checked,
+        minBatteryPercent: Number($('minBatteryPercent').value || 0),
         connectVpnOnTrigger: $('connectVpnOnTrigger').checked,
         disconnectVpnOnExit: $('disconnectVpnOnExit').checked
       });
-      ['autoExitEnabled','exitNodeName','graceMinutes','connectVpnOnTrigger','disconnectVpnOnExit'].forEach((id) => dirtyFields.delete(id));
+      ['autoExitEnabled','exitNodeName','graceMinutes','requireCharging','triggerOnWifi','triggerOnCellular','minBatteryPercent','connectVpnOnTrigger','disconnectVpnOnExit'].forEach((id) => dirtyFields.delete(id));
       showToast(res.message || 'Saved auto-exit config');
       refreshStatus();
     } catch (e) {

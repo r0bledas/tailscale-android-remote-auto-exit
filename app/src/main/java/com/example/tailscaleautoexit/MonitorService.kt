@@ -35,8 +35,11 @@ class MonitorService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var isCharging = false
+    private var batteryLevelPercent = 0
     private var isWifiConnected = false
+    private var isCellularConnected = false
     private val activeWifiNetworks = HashSet<Network>()
+    private val activeCellularNetworks = HashSet<Network>()
     private var lastExitNodeActive: Boolean? = null
     private var chargeAlertFired = false
     private var lastNotificationText: String? = null
@@ -163,9 +166,11 @@ class MonitorService : Service() {
                     Intent.ACTION_BATTERY_CHANGED -> {
                         val telemetry = deviceActions.readBatteryTelemetry(intent)
                         val chargingChanged = isCharging != telemetry.isCharging
+                        val levelChanged = batteryLevelPercent != telemetry.levelPercent
                         isCharging = telemetry.isCharging
+                        batteryLevelPercent = telemetry.levelPercent
                         evaluateChargeAlert(telemetry)
-                        if (chargingChanged) {
+                        if (chargingChanged || levelChanged) {
                             evaluateAutoExit()
                             updateNotification()
                         }
@@ -205,6 +210,42 @@ class MonitorService : Service() {
                     activeWifiNetworks.add(network)
                 }
                 isWifiConnected = activeWifiNetworks.isNotEmpty() || checkCurrentWifi()
+                evaluateAutoExit()
+                updateNotification()
+            }
+        }
+    }
+
+    private val cellularCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            synchronized(this@MonitorService) {
+                activeCellularNetworks.add(network)
+                isCellularConnected = true
+                evaluateAutoExit()
+                updateNotification()
+            }
+        }
+
+        override fun onLost(network: Network) {
+            synchronized(this@MonitorService) {
+                activeCellularNetworks.remove(network)
+                isCellularConnected = activeCellularNetworks.isNotEmpty() || checkCurrentCellular()
+                evaluateAutoExit()
+                updateNotification()
+            }
+        }
+
+        override fun onCapabilitiesChanged(
+            network: Network,
+            networkCapabilities: NetworkCapabilities
+        ) {
+            synchronized(this@MonitorService) {
+                if (networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                    !networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                ) {
+                    activeCellularNetworks.add(network)
+                }
+                isCellularConnected = activeCellularNetworks.isNotEmpty() || checkCurrentCellular()
                 evaluateAutoExit()
                 updateNotification()
             }
@@ -256,7 +297,9 @@ class MonitorService : Service() {
         synchronized(this) {
             val telemetry = deviceActions.readBatteryTelemetry()
             isCharging = telemetry.isCharging
+            batteryLevelPercent = telemetry.levelPercent
             isWifiConnected = checkCurrentWifi()
+            isCellularConnected = checkCurrentCellular()
             evaluateChargeAlert(telemetry)
         }
 
@@ -276,6 +319,11 @@ class MonitorService : Service() {
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
         connectivityManager.registerNetworkCallback(wifiRequest, wifiCallback)
+
+        val cellularRequest = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+            .build()
+        connectivityManager.registerNetworkCallback(cellularRequest, cellularCallback)
 
         val vpnRequest = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
@@ -328,6 +376,10 @@ class MonitorService : Service() {
         } catch (_: IllegalArgumentException) {
         }
         try {
+            connectivityManager.unregisterNetworkCallback(cellularCallback)
+        } catch (_: IllegalArgumentException) {
+        }
+        try {
             connectivityManager.unregisterNetworkCallback(vpnCallback)
         } catch (_: IllegalArgumentException) {
         }
@@ -363,6 +415,40 @@ class MonitorService : Service() {
         }
     }
 
+    private fun checkCurrentCellular(): Boolean {
+        return try {
+            val active = connectivityManager.activeNetwork
+            val activeCaps = active?.let { connectivityManager.getNetworkCapabilities(it) }
+            if (activeCaps != null && activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                return true
+            }
+            @Suppress("DEPRECATION")
+            for (network in connectivityManager.allNetworks) {
+                val caps = connectivityManager.getNetworkCapabilities(network) ?: continue
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+                    !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                ) {
+                    return true
+                }
+            }
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isTriggerConditionMet(): Boolean {
+        val networkOk = when {
+            prefs.triggerOnWifi && prefs.triggerOnCellular -> isWifiConnected || isCellularConnected
+            prefs.triggerOnWifi -> isWifiConnected
+            prefs.triggerOnCellular -> isCellularConnected
+            else -> true
+        }
+        val chargingOk = !prefs.requireCharging || isCharging
+        val batteryOk = batteryLevelPercent >= prefs.minBatteryPercent
+        return networkOk && chargingOk && batteryOk
+    }
+
     private fun evaluateChargeAlert(telemetry: DeviceActions.BatteryTelemetry) {
         val target = prefs.chargeAlertPercent
         if (!prefs.chargeAlertEnabled || !telemetry.isCharging || telemetry.levelPercent < target - 2) {
@@ -383,7 +469,7 @@ class MonitorService : Service() {
             return
         }
 
-        val shouldEnable = isCharging && isWifiConnected
+        val shouldEnable = isTriggerConditionMet()
         if (shouldEnable) {
             cancelPendingGraceTimer()
             if (lastExitNodeActive != true) {
@@ -405,7 +491,7 @@ class MonitorService : Service() {
                             synchronized(this@MonitorService) {
                                 pendingGraceRunnable = null
                                 graceDeadlineElapsedMs = null
-                                if (prefs.isEnabled && !(isCharging && isWifiConnected)) {
+                                if (prefs.isEnabled && !isTriggerConditionMet()) {
                                     lastExitNodeActive = false
                                     disableExitNodeNow()
                                 }
@@ -521,6 +607,7 @@ class MonitorService : Service() {
         val telemetry: DeviceActions.BatteryTelemetry
         val tsIp: String?
         val wifi: Boolean
+        val cellular: Boolean
         val exitActive: Boolean
         val graceRemainingSec: Long
 
@@ -528,6 +615,7 @@ class MonitorService : Service() {
             telemetry = deviceActions.readBatteryTelemetry()
             tsIp = TailscaleNetworkUtils.findTailscaleIpv4(connectivityManager)
             wifi = isWifiConnected
+            cellular = isCellularConnected
             exitActive = lastExitNodeActive == true
             val deadline = graceDeadlineElapsedMs
             graceRemainingSec = if (deadline != null) {
@@ -543,6 +631,7 @@ class MonitorService : Service() {
             .put("tailscaleIp", tsIp ?: JSONObject.NULL)
             .put("tailscaleInstalled", TailscaleController.isTailscaleInstalled(this))
             .put("wifiConnected", wifi)
+            .put("cellularConnected", cellular)
             .put("exitNodeActive", exitActive)
             .put("graceRemainingSeconds", graceRemainingSec)
             .put("ringing", deviceActions.isRinging)
@@ -565,6 +654,10 @@ class MonitorService : Service() {
                     .put("autoExitEnabled", prefs.isEnabled)
                     .put("exitNodeName", prefs.exitNodeName)
                     .put("exitNodeGraceMinutes", prefs.exitNodeGraceMinutes)
+                    .put("requireCharging", prefs.requireCharging)
+                    .put("triggerOnWifi", prefs.triggerOnWifi)
+                    .put("triggerOnCellular", prefs.triggerOnCellular)
+                    .put("minBatteryPercent", prefs.minBatteryPercent)
                     .put("connectVpnOnTrigger", prefs.connectVpnOnTrigger)
                     .put("disconnectVpnOnExit", prefs.disconnectVpnOnExit)
                     .put("chargeAlertEnabled", prefs.chargeAlertEnabled)
@@ -605,6 +698,18 @@ class MonitorService : Service() {
                     prefs.isEnabled = requestedEnabled
                     if (body.has("graceMinutes")) {
                         prefs.exitNodeGraceMinutes = body.optInt("graceMinutes", prefs.exitNodeGraceMinutes)
+                    }
+                    if (body.has("requireCharging")) {
+                        prefs.requireCharging = body.optBoolean("requireCharging")
+                    }
+                    if (body.has("triggerOnWifi")) {
+                        prefs.triggerOnWifi = body.optBoolean("triggerOnWifi")
+                    }
+                    if (body.has("triggerOnCellular")) {
+                        prefs.triggerOnCellular = body.optBoolean("triggerOnCellular")
+                    }
+                    if (body.has("minBatteryPercent")) {
+                        prefs.minBatteryPercent = body.optInt("minBatteryPercent", prefs.minBatteryPercent)
                     }
                     if (body.has("connectVpnOnTrigger")) {
                         prefs.connectVpnOnTrigger = body.optBoolean("connectVpnOnTrigger")
@@ -723,10 +828,18 @@ class MonitorService : Service() {
             else -> "Exit OFF"
         }
 
+        val netLabel = when {
+            isWifiConnected && isCellularConnected -> "Wi-Fi+Cell"
+            isWifiConnected -> "Wi-Fi"
+            isCellularConnected -> "Cellular"
+            else -> "No Net"
+        }
+
         val statusText = buildString {
             append(if (isCharging) "Charging" else "Battery")
+            append(" (").append(batteryLevelPercent).append("%)")
             append(" • ")
-            append(if (isWifiConnected) "Wi-Fi" else "No Wi-Fi")
+            append(netLabel)
             append(" • ")
             append(exitStatus)
             currentPanelUrl?.let { url ->

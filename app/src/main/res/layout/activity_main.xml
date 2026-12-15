@@ -21,7 +21,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Auto-enables a Tailscale exit node when charging + Wi-Fi, and hosts a Tailscale-only control panel."
+            android:text="Auto-enables a Tailscale exit node using your custom network, charging, and battery rules, and hosts a Tailscale-only control panel."
             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
         <!-- Auto Exit Node Section -->
@@ -78,6 +78,48 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="Enable Auto Exit Node" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Trigger Conditions"
+                    android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/requireChargingSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Require charging" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/triggerWifiSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Trigger on Wi-Fi" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/triggerCellularSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Trigger on Cellular / Mobile Data" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="Minimum Battery % (0-100, 0 = any)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/minBatteryPercentInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:singleLine="true" />
+                </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/connectVpnSwitch"

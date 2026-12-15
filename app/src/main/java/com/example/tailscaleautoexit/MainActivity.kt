@@ -66,6 +66,12 @@ class MainActivity : AppCompatActivity() {
                 binding.graceMinutesInput.setText(prefs.exitNodeGraceMinutes.toString())
             }
             binding.enableSwitch.isChecked = prefs.isEnabled
+            binding.requireChargingSwitch.isChecked = prefs.requireCharging
+            binding.triggerWifiSwitch.isChecked = prefs.triggerOnWifi
+            binding.triggerCellularSwitch.isChecked = prefs.triggerOnCellular
+            if (!binding.minBatteryPercentInput.hasFocus()) {
+                binding.minBatteryPercentInput.setText(prefs.minBatteryPercent.toString())
+            }
             binding.connectVpnSwitch.isChecked = prefs.connectVpnOnTrigger
             binding.disconnectVpnSwitch.isChecked = prefs.disconnectVpnOnExit
 
@@ -91,6 +97,24 @@ class MainActivity : AppCompatActivity() {
         binding.exitNodeInput.doAfterTextChanged { text ->
             if (isSyncingUi) return@doAfterTextChanged
             prefs.exitNodeName = text?.toString()?.trim() ?: ""
+        }
+
+        binding.requireChargingSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (isSyncingUi) return@setOnCheckedChangeListener
+            prefs.requireCharging = isChecked
+            MonitorService.refresh(this)
+        }
+
+        binding.triggerWifiSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (isSyncingUi) return@setOnCheckedChangeListener
+            prefs.triggerOnWifi = isChecked
+            MonitorService.refresh(this)
+        }
+
+        binding.triggerCellularSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (isSyncingUi) return@setOnCheckedChangeListener
+            prefs.triggerOnCellular = isChecked
+            MonitorService.refresh(this)
         }
 
         binding.connectVpnSwitch.setOnCheckedChangeListener { _, isChecked ->
@@ -129,7 +153,7 @@ class MainActivity : AppCompatActivity() {
             if (isSyncingUi) return@setOnCheckedChangeListener
             saveNumericInputs(showValidationToast = true)
             prefs.chargeAlertEnabled = isChecked
-            MonitorService.refresh(this)
+            reconcileServiceState()
         }
 
         binding.applyPanelConfigButton.setOnClickListener {
@@ -199,6 +223,15 @@ class MainActivity : AppCompatActivity() {
             return false
         }
 
+        val minBattText = binding.minBatteryPercentInput.text?.toString()?.trim().orEmpty()
+        val minBatt = minBattText.toIntOrNull()
+        if (minBatt == null || minBatt !in 0..100) {
+            if (showValidationToast) {
+                Toast.makeText(this, "Minimum battery % must be 0 to 100", Toast.LENGTH_SHORT).show()
+            }
+            return false
+        }
+
         val portText = binding.webPanelPortInput.text?.toString()?.trim().orEmpty()
         val port = portText.toIntOrNull()
         if (port == null || port !in 1024..65535) {
@@ -218,6 +251,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         prefs.exitNodeGraceMinutes = grace
+        prefs.minBatteryPercent = minBatt
         prefs.webPanelPort = port
         prefs.chargeAlertPercent = pct
         return true

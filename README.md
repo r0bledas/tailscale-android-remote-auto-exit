@@ -1,7 +1,7 @@
 # Tailscale Auto Exit (GrapheneOS / Android)
 
 A lightweight, privacy-conscious Android app built specifically for **stock, unrooted GrapheneOS** that:
-1. **Automatically enables a Tailscale exit node** when your device is **charging AND connected to Wi-Fi** (with an optional grace period so brief disconnects don't flap your connection).
+1. **Automatically enables a Tailscale exit node** based on customizable trigger rules — choose any combination of **Wi-Fi**, **Cellular / Mobile Data**, **Require Charging**, and **Minimum Battery %** (0–100%), with an optional grace period (0–120 min) so brief disconnects don't flap your connection.
 2. **Hosts a web control panel strictly on your Tailscale IPv4 address** (`100.64.0.0/10` on `tun0` / `TRANSPORT_VPN`), letting other devices on your tailnet inspect telemetry and trigger practical Android actions.
 
 ## Privacy & GrapheneOS Architecture
