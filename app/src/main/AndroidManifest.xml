@@ -18,7 +18,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="Tailscale Auto Exit"
+        android:label="Tailscale Android Remote &amp; Auto-Exit"
         android:supportsRtl="true"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar"
         android:usesCleartextTraffic="false">
