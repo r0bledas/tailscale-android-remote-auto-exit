@@ -377,6 +377,22 @@
                     android:layout_marginTop="4dp"
                     android:text="Open Tailscale Battery Settings" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/checkUpdateButton"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Check for GitHub Update" />
+
+                <TextView
+                    android:id="@+id/versionText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Version: --"
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

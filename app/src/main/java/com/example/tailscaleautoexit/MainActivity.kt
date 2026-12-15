@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
@@ -219,6 +220,10 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Tailscale (com.tailscale.ipn) is not installed", Toast.LENGTH_SHORT).show()
             }
         }
+
+        binding.checkUpdateButton.setOnClickListener {
+            checkForGitHubUpdate()
+        }
     }
 
     private fun saveNumericInputs(showValidationToast: Boolean): Boolean {
@@ -305,6 +310,59 @@ class MainActivity : AppCompatActivity() {
             !termuxPerm -> "Termux SSH: Installed — grant 'Run commands in Termux environment' in App Settings"
             else -> "Termux SSH: Ready (ensure openssh + allow-external-apps=true)"
         }
+
+        val currentVer = GitHubUpdater.getCurrentVersionName(this)
+        binding.versionText.text = "Version: v$currentVer (manual GitHub update check only)"
+    }
+
+    private fun checkForGitHubUpdate() {
+        val currentVer = GitHubUpdater.getCurrentVersionName(this)
+        binding.checkUpdateButton.isEnabled = false
+        binding.checkUpdateButton.text = "Checking GitHub..."
+
+        Thread {
+            val result = GitHubUpdater.checkForUpdate(currentVer)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                binding.checkUpdateButton.isEnabled = true
+                binding.checkUpdateButton.text = "Check for GitHub Update"
+
+                if (result.error != null) {
+                    Toast.makeText(this, "Update check failed: ${result.error}", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+
+                if (result.updateAvailable && result.latestVersion != null) {
+                    val notesPreview = result.releaseNotes.take(400).ifBlank { "New release available on GitHub." }
+                    val builder = AlertDialog.Builder(this)
+                        .setTitle("Update Available (${result.latestVersion})")
+                        .setMessage("Current: v${result.currentVersion}\nLatest: ${result.latestVersion}\n\n$notesPreview")
+                        .setNegativeButton("Later", null)
+                        .setNeutralButton("View Release") { _, _ ->
+                            startActivitySafe(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(result.releasePageUrl)),
+                                "Could not open browser"
+                            )
+                        }
+                    val apkUrl = result.apkDownloadUrl
+                    if (apkUrl != null) {
+                        builder.setPositiveButton("Download APK") { _, _ ->
+                            startActivitySafe(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)),
+                                "Could not open APK download link"
+                            )
+                        }
+                    }
+                    builder.show()
+                } else {
+                    Toast.makeText(
+                        this,
+                        "You're up to date (v${result.currentVersion})",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }.start()
     }
 
     private fun openAppDetails(targetPackage: String) {

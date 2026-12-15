@@ -8,7 +8,7 @@ A lightweight, privacy-conscious Android app built for **stock, unrooted Graphen
 ## Privacy & GrapheneOS Architecture
 - **Tailscale-Only Socket Binding**: Although hosting a local HTTP server requires `android.permission.INTERNET`, [`TailscaleWebServer`](app/src/main/java/com/example/tailscaleautoexit/TailscaleWebServer.kt) refuses to bind to `0.0.0.0`, Wi-Fi, or cellular interfaces—it binds exclusively to the Tailscale VPN `100.64.0.0/10` IPv4 address and rejects non-Tailscale peer connections.
 - **No Cellular CGNAT Confusion**: [`TailscaleNetworkUtils`](app/src/main/java/com/example/tailscaleautoexit/TailscaleNetworkUtils.kt) verifies `TRANSPORT_VPN` / `tun*` / `tailscale*` interfaces so carrier CGNAT `100.64.0.0/10` interfaces (`rmnet*`, `ccmni*`) are never mistaken for Tailscale.
-- **Zero Outbound Traffic**: `android:usesCleartextTraffic="false"` is enabled and the self-contained dashboard (`assets/panel.html`) uses zero external CDNs, fonts, or third-party HTTP dependencies.
+- **Zero Background Outbound Traffic**: `android:usesCleartextTraffic="false"` is enabled and the self-contained dashboard (`assets/panel.html`) uses zero external CDNs, fonts, or third-party HTTP dependencies. The optional **Check for GitHub Update** button only contacts `api.github.com` over HTTPS when manually tapped.
 - **No Location Permission**: Triggers on network transport types (`ACCESS_NETWORK_STATE`) without reading SSIDs or requesting Location access.
 - **Event-Driven, Crash-Safe Tailscale Intents**: Communicates with `com.tailscale.ipn.IPNReceiver` (`CONNECT_VPN`, `DISCONNECT_VPN`, `USE_EXIT_NODE`), attaches the exit node as soon as the VPN tunnel comes up, and guards against clearing exit nodes on cold boot or when Tailscale VPN is down.
 

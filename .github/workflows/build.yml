@@ -1,11 +1,15 @@
-name: Build & Test APK
+name: Build & Release APK
 
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -32,8 +36,23 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload Debug APK
+      - name: Prepare Release APK
+        run: |
+          TAG="${GITHUB_REF_NAME:-debug}"
+          cp app/build/outputs/apk/debug/app-debug.apk "tailscale-android-remote-auto-exit-${TAG}.apk"
+
+      - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: tailscale-android-remote-auto-exit-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: tailscale-android-remote-auto-exit-*.apk
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK_FILE="tailscale-android-remote-auto-exit-${GITHUB_REF_NAME}.apk"
+          gh release create "${GITHUB_REF_NAME}" "${APK_FILE}" \
+            --title "Tailscale Android Remote & Auto-Exit ${GITHUB_REF_NAME}" \
+            --generate-notes
