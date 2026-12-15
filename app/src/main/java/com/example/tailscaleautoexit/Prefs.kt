@@ -13,6 +13,10 @@ class Prefs(context: Context) {
         get() = prefs.getString("exit_node_name", "") ?: ""
         set(value) = prefs.edit().putString("exit_node_name", value.trim()).apply()
 
+    var cellularExitNodeName: String
+        get() = prefs.getString("cellular_exit_node_name", "") ?: ""
+        set(value) = prefs.edit().putString("cellular_exit_node_name", value.trim()).apply()
+
     var connectVpnOnTrigger: Boolean
         get() = prefs.getBoolean("connect_vpn_on_trigger", true)
         set(value) = prefs.edit().putBoolean("connect_vpn_on_trigger", value).apply()

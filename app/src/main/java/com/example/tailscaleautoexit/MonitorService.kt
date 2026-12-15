@@ -47,6 +47,8 @@ class MonitorService : Service() {
     private var graceDeadlineElapsedMs: Long? = null
     private var pendingGraceRunnable: Runnable? = null
     private var pendingEnableExitNodeRunnable: Runnable? = null
+    private var pendingExitNodeAfterVpn: String? = null
+    private var activeExitNodeName: String? = null
 
     private var webServer: TailscaleWebServer? = null
     private val cachedPanelHtml: String by lazy {
@@ -267,6 +269,12 @@ class MonitorService : Service() {
         private fun onVpnChanged() {
             synchronized(this@MonitorService) {
                 reconcileWebServer()
+                val pendingNode = pendingExitNodeAfterVpn
+                if (pendingNode != null && TailscaleNetworkUtils.findTailscaleIpv4(connectivityManager) != null) {
+                    pendingExitNodeAfterVpn = null
+                    cancelPendingEnableExitNode()
+                    TailscaleController.setExitNode(this@MonitorService, pendingNode)
+                }
                 evaluateAutoExit()
                 updateNotification()
             }
@@ -461,20 +469,33 @@ class MonitorService : Service() {
         }
     }
 
+    private fun resolveTargetExitNode(): String {
+        val cellularNode = prefs.cellularExitNodeName.trim()
+        val defaultNode = prefs.exitNodeName.trim()
+        return if (!isWifiConnected && isCellularConnected && cellularNode.isNotEmpty()) {
+            cellularNode
+        } else {
+            defaultNode
+        }
+    }
+
     private fun evaluateAutoExit() {
         if (!prefs.isEnabled) {
             cancelPendingEnableExitNode()
             cancelPendingGraceTimer()
             lastExitNodeActive = null
+            activeExitNodeName = null
             return
         }
 
         val shouldEnable = isTriggerConditionMet()
         if (shouldEnable) {
             cancelPendingGraceTimer()
-            if (lastExitNodeActive != true) {
+            val desiredNode = resolveTargetExitNode()
+            if (lastExitNodeActive != true || (desiredNode.isNotEmpty() && desiredNode != activeExitNodeName)) {
                 lastExitNodeActive = true
-                enableExitNodeNow()
+                activeExitNodeName = desiredNode
+                enableExitNodeNow(desiredNode)
             }
         } else {
             cancelPendingEnableExitNode()
@@ -509,18 +530,23 @@ class MonitorService : Service() {
         }
     }
 
-    private fun enableExitNodeNow() {
+    private fun enableExitNodeNow(overrideNode: String? = null) {
         cancelPendingEnableExitNode()
-        val exitNode = prefs.exitNodeName.trim()
+        val exitNode = (overrideNode ?: resolveTargetExitNode()).trim()
         val vpnUp = TailscaleNetworkUtils.findTailscaleIpv4(connectivityManager) != null
 
         if (prefs.connectVpnOnTrigger && !vpnUp) {
             TailscaleController.connectVpn(this)
             if (exitNode.isNotEmpty()) {
+                pendingExitNodeAfterVpn = exitNode
                 val runnable = Runnable {
                     synchronized(this@MonitorService) {
                         pendingEnableExitNodeRunnable = null
-                        TailscaleController.setExitNode(this@MonitorService, exitNode)
+                        val node = pendingExitNodeAfterVpn
+                        pendingExitNodeAfterVpn = null
+                        if (node != null) {
+                            TailscaleController.setExitNode(this@MonitorService, node)
+                        }
                     }
                 }
                 pendingEnableExitNodeRunnable = runnable
@@ -538,6 +564,7 @@ class MonitorService : Service() {
 
     private fun disableExitNodeNow() {
         cancelPendingEnableExitNode()
+        activeExitNodeName = null
         val vpnUp = TailscaleNetworkUtils.findTailscaleIpv4(connectivityManager) != null
         if (vpnUp) {
             TailscaleController.setExitNode(this, "")
@@ -556,6 +583,7 @@ class MonitorService : Service() {
     private fun cancelPendingEnableExitNode() {
         pendingEnableExitNodeRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingEnableExitNodeRunnable = null
+        pendingExitNodeAfterVpn = null
     }
 
     private fun reconcileWebServer() {
@@ -653,6 +681,7 @@ class MonitorService : Service() {
                 JSONObject()
                     .put("autoExitEnabled", prefs.isEnabled)
                     .put("exitNodeName", prefs.exitNodeName)
+                    .put("cellularExitNodeName", prefs.cellularExitNodeName)
                     .put("exitNodeGraceMinutes", prefs.exitNodeGraceMinutes)
                     .put("requireCharging", prefs.requireCharging)
                     .put("triggerOnWifi", prefs.triggerOnWifi)
@@ -695,6 +724,9 @@ class MonitorService : Service() {
                     }
 
                     prefs.exitNodeName = nodeName
+                    if (body.has("cellularExitNodeName")) {
+                        prefs.cellularExitNodeName = body.optString("cellularExitNodeName", "").trim()
+                    }
                     prefs.isEnabled = requestedEnabled
                     if (body.has("graceMinutes")) {
                         prefs.exitNodeGraceMinutes = body.optInt("graceMinutes", prefs.exitNodeGraceMinutes)

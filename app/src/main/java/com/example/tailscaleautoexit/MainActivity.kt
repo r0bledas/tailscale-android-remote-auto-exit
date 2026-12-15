@@ -62,6 +62,9 @@ class MainActivity : AppCompatActivity() {
             if (!binding.exitNodeInput.hasFocus()) {
                 binding.exitNodeInput.setText(prefs.exitNodeName)
             }
+            if (!binding.cellularExitNodeInput.hasFocus()) {
+                binding.cellularExitNodeInput.setText(prefs.cellularExitNodeName)
+            }
             if (!binding.graceMinutesInput.hasFocus()) {
                 binding.graceMinutesInput.setText(prefs.exitNodeGraceMinutes.toString())
             }
@@ -97,6 +100,11 @@ class MainActivity : AppCompatActivity() {
         binding.exitNodeInput.doAfterTextChanged { text ->
             if (isSyncingUi) return@doAfterTextChanged
             prefs.exitNodeName = text?.toString()?.trim() ?: ""
+        }
+
+        binding.cellularExitNodeInput.doAfterTextChanged { text ->
+            if (isSyncingUi) return@doAfterTextChanged
+            prefs.cellularExitNodeName = text?.toString()?.trim() ?: ""
         }
 
         binding.requireChargingSwitch.setOnCheckedChangeListener { _, isChecked ->

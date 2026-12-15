@@ -338,6 +338,10 @@
       <input id="exitNodeName" type="text" placeholder="e.g. home-server" />
     </label>
     <label class="field">
+      Optional Cellular Exit Node (blank = use primary)
+      <input id="cellularExitNodeName" type="text" placeholder="e.g. vps-exit" />
+    </label>
+    <label class="field">
       Exit Node Grace Period (minutes, 0-120)
       <input id="graceMinutes" type="number" min="0" max="120" value="0" />
     </label>
@@ -654,6 +658,7 @@
       if (s.config) {
         setIfNotDirty('autoExitEnabled', 'checked', !!s.config.autoExitEnabled);
         setIfNotDirty('exitNodeName', 'value', s.config.exitNodeName || '');
+        setIfNotDirty('cellularExitNodeName', 'value', s.config.cellularExitNodeName || '');
         setIfNotDirty('graceMinutes', 'value', s.config.exitNodeGraceMinutes ?? 0);
         setIfNotDirty('requireCharging', 'checked', s.config.requireCharging !== false);
         setIfNotDirty('triggerOnWifi', 'checked', s.config.triggerOnWifi !== false);
@@ -712,6 +717,7 @@
         action: 'save',
         enabled: $('autoExitEnabled').checked,
         exitNodeName: $('exitNodeName').value.trim(),
+        cellularExitNodeName: $('cellularExitNodeName').value.trim(),
         graceMinutes: Number($('graceMinutes').value || 0),
         requireCharging: $('requireCharging').checked,
         triggerOnWifi: $('triggerOnWifi').checked,
@@ -720,7 +726,7 @@
         connectVpnOnTrigger: $('connectVpnOnTrigger').checked,
         disconnectVpnOnExit: $('disconnectVpnOnExit').checked
       });
-      ['autoExitEnabled','exitNodeName','graceMinutes','requireCharging','triggerOnWifi','triggerOnCellular','minBatteryPercent','connectVpnOnTrigger','disconnectVpnOnExit'].forEach((id) => dirtyFields.delete(id));
+      ['autoExitEnabled','exitNodeName','cellularExitNodeName','graceMinutes','requireCharging','triggerOnWifi','triggerOnCellular','minBatteryPercent','connectVpnOnTrigger','disconnectVpnOnExit'].forEach((id) => dirtyFields.delete(id));
       showToast(res.message || 'Saved auto-exit config');
       refreshStatus();
     } catch (e) {

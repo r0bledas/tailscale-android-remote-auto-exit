@@ -41,6 +41,17 @@
                 android:value="Monitors charging, Wi-Fi, and VPN state to toggle Tailscale exit node and host a Tailscale-only control panel" />
         </service>
 
+        <service
+            android:name=".AutoExitTileService"
+            android:exported="true"
+            android:icon="@android:drawable/stat_sys_vp_phone_call"
+            android:label="Auto Exit"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".BootReceiver"
             android:exported="true">
