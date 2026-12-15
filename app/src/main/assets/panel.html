@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tailscale Auto Exit Control Panel</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-2: #1f2630;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: rgba(13, 17, 23, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  .brand .sub {
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+  .status-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .pill {
+    font-size: 0.78rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .pill.ok { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+  .pill.warn { border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
+  .pill.err { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  main {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .muted { color: var(--muted); font-size: 0.84rem; }
+  label.field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  label.check {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  input[type="text"],
+  input[type="number"],
+  input[type="password"],
+  input[type="url"],
+  textarea {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 0.9rem;
+  }
+  textarea { resize: vertical; min-height: 76px; }
+  input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .row > * { flex: 1 1 auto; }
+  button {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  button:hover { background: #293240; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: var(--accent-hover); }
+  button.danger {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #fca5a5;
+  }
+  button.active-choice {
+    background: rgba(59, 130, 246, 0.25);
+    border-color: var(--accent);
+    color: #bfdbfe;
+  }
+  .meter {
+    height: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .meter-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #3b82f6, #22c55e);
+    transition: width 0.25s ease;
+  }
+  .kv-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .kv {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .kv .k { font-size: 0.74rem; color: var(--muted); }
+  .kv .v { font-size: 0.95rem; font-weight: 600; }
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+    background: var(--bg);
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+  .dropzone.dragover { border-color: var(--accent); }
+  .vol-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(48, 54, 61, 0.5);
+  }
+  .vol-row:last-child { border-bottom: none; }
+  .vol-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.85rem;
+  }
+  .vol-head button {
+    padding: 3px 8px;
+    font-size: 0.76rem;
+    flex: 0 0 auto;
+  }
+  .code-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82rem;
+    word-break: break-all;
+  }
+  #pinOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(13, 17, 23, 0.94);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #pinOverlay.visible { display: flex; }
+  .pin-modal {
+    width: 100%;
+    max-width: 380px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  #toast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    z-index: 90;
+    max-width: 380px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    display: none;
+    font-size: 0.88rem;
+  }
+  #toast.show { display: block; }
+  #toast.ok { border-color: rgba(34, 197, 94, 0.6); }
+  #toast.err { border-color: rgba(239, 68, 68, 0.65); color: #fecaca; }
+</style>
+</head>
+<body>
+
+<div id="pinOverlay">
+  <form id="pinForm" class="pin-modal">
+    <h2 style="margin:0;">Panel Locked</h2>
+    <div class="muted">Enter your panel PIN to control this GrapheneOS device over Tailscale.</div>
+    <input id="pinInput" type="password" autocomplete="current-password" placeholder="Panel PIN" required />
+    <div id="pinError" class="muted" style="color:#fca5a5;"></div>
+    <button type="submit" class="primary">Unlock Panel</button>
+  </form>
+</div>
+
+<header>
+  <div class="brand">
+    <h1>Tailscale Auto Exit Panel</h1>
+    <div class="sub">Bound strictly to Tailscale VPN (100.64.0.0/10) • GrapheneOS</div>
+  </div>
+  <div class="status-pills">
+    <span id="pillTsIp" class="pill">TS: --</span>
+    <span id="pillWifi" class="pill">Wi-Fi: --</span>
+    <span id="pillCharging" class="pill">Power: --</span>
+    <span id="pillExit" class="pill">Exit Node: --</span>
+    <span id="pillGrace" class="pill" style="display:none;">Grace: --</span>
+  </div>
+  <div class="header-actions">
+    <button id="btnRefresh" type="button">Refresh</button>
+    <button id="btnLock" type="button" style="display:none;">Lock</button>
+  </div>
+</header>
+
+<main>
+  <!-- 1. Battery & Telemetry -->
+  <section class="card">
+    <h2>Battery &amp; Telemetry <span id="battBadge" class="pill">--%</span></h2>
+    <div class="meter"><div id="battBar" class="meter-fill"></div></div>
+    <div class="kv-grid">
+      <div class="kv"><div class="k">Source</div><div id="battSource" class="v">--</div></div>
+      <div class="kv"><div class="k">Temperature</div><div id="battTemp" class="v">--</div></div>
+      <div class="kv"><div class="k">Voltage</div><div id="battVolt" class="v">--</div></div>
+      <div class="kv"><div class="k">Health</div><div id="battHealth" class="v">--</div></div>
+    </div>
+  </section>
+
+  <!-- 2. Tailscale Auto Exit & VPN -->
+  <section class="card">
+    <h2>Tailscale Auto Exit &amp; VPN <span id="tsInstalledBadge" class="pill">--</span></h2>
+    <label class="check">
+      <span>Auto Exit Node (Charging + Wi-Fi)</span>
+      <input id="autoExitEnabled" type="checkbox" />
+    </label>
+    <label class="field">
+      Exit Node Name / MagicDNS
+      <input id="exitNodeName" type="text" placeholder="e.g. home-server" />
+    </label>
+    <label class="field">
+      Exit Node Grace Period (minutes, 0-120)
+      <input id="graceMinutes" type="number" min="0" max="120" value="0" />
+    </label>
+    <label class="check">
+      <span>Connect VPN when triggered</span>
+      <input id="connectVpnOnTrigger" type="checkbox" />
+    </label>
+    <label class="check">
+      <span>Disconnect VPN when condition ends</span>
+      <input id="disconnectVpnOnExit" type="checkbox" />
+    </label>
+    <button id="btnSaveExitConfig" class="primary" type="button">Save Auto-Exit Config</button>
+    <div class="row">
+      <button id="btnEnableExitNow" type="button">Enable Exit Node</button>
+      <button id="btnDisableExitNow" type="button">Disable Exit Node</button>
+    </div>
+    <div class="row">
+      <button id="btnConnectVpn" type="button">Connect VPN</button>
+      <button id="btnDisconnectVpn" type="button">Disconnect VPN</button>
+    </div>
+  </section>
+
+  <!-- 3. Charge-Target Alert -->
+  <section class="card">
+    <h2>Charge-Target Alert</h2>
+    <label class="check">
+      <span>Notify when target % reached</span>
+      <input id="chargeAlertEnabled" type="checkbox" />
+    </label>
+    <label class="field">
+      Target Charge % (50-100)
+      <input id="chargeAlertPercent" type="number" min="50" max="100" value="80" />
+    </label>
+    <button id="btnSaveChargeAlert" class="primary" type="button">Save Charge Alert</button>
+    <div class="muted">
+      GrapheneOS Tip: For hardware charge limiting (80%), enable <strong>Settings → Battery → Charging optimization</strong>.
+    </div>
+  </section>
+
+  <!-- 4. Find Phone (Ring) -->
+  <section class="card">
+    <h2>Find Phone (Ring) <span id="ringBadge" class="pill">Idle</span></h2>
+    <label class="field">
+      Ring Duration (seconds, 3-60)
+      <input id="ringDuration" type="number" min="3" max="60" value="15" />
+    </label>
+    <div class="row">
+      <button id="btnRingStart" class="primary" type="button">Ring Phone</button>
+      <button id="btnRingStop" class="danger" type="button">Stop Ringing</button>
+    </div>
+  </section>
+
+  <!-- 5. Ringer & Media / Volume -->
+  <section class="card">
+    <h2>Ringer &amp; Media / Volume <span id="dndBadge" class="pill">DND: --</span></h2>
+    <div class="muted">Ringer Mode</div>
+    <div class="row">
+      <button id="btnRingerNormal" type="button">Normal</button>
+      <button id="btnRingerVibrate" type="button">Vibrate</button>
+      <button id="btnRingerSilent" type="button">Silent</button>
+    </div>
+    <div class="muted">Media Playback</div>
+    <div class="row">
+      <button id="btnMediaPrev" type="button">Prev</button>
+      <button id="btnMediaPlayPause" class="primary" type="button">Play / Pause</button>
+      <button id="btnMediaNext" type="button">Next</button>
+      <button id="btnMediaStop" type="button">Stop</button>
+    </div>
+    <div id="volumeContainer"></div>
+  </section>
+
+  <!-- 6. Clipboard Sync -->
+  <section class="card">
+    <h2>Clipboard Sync</h2>
+    <label class="field">
+      Text or URL to copy to phone clipboard
+      <textarea id="clipboardText" placeholder="Paste text or link here..."></textarea>
+    </label>
+    <button id="btnSendClipboard" class="primary" type="button">Send to Phone Clipboard</button>
+  </section>
+
+  <!-- 7. Push Notification / Link -->
+  <section class="card">
+    <h2>Push Notification / Link</h2>
+    <label class="field">
+      Title
+      <input id="notifyTitle" type="text" placeholder="Note title" />
+    </label>
+    <label class="field">
+      Message
+      <textarea id="notifyMessage" placeholder="Message body..."></textarea>
+    </label>
+    <label class="field">
+      Optional URL (http:// or https://)
+      <input id="notifyUrl" type="url" placeholder="https://example.com" />
+    </label>
+    <button id="btnSendNotify" class="primary" type="button">Send Notification</button>
+  </section>
+
+  <!-- 8. File Drop -> Downloads -->
+  <section class="card">
+    <h2>File Drop → Downloads</h2>
+    <div id="dropzone" class="dropzone">
+      <div id="dropLabel">Drop a file here or click to choose (max 200 MB)</div>
+      <input id="fileInput" type="file" style="display:none;" />
+    </div>
+    <div class="meter"><div id="uploadBar" class="meter-fill"></div></div>
+    <div id="uploadStatus" class="muted">Saved via Android MediaStore into Downloads/</div>
+    <button id="btnUploadFile" class="primary" type="button">Upload to Downloads</button>
+  </section>
+
+  <!-- 9. Termux SSH (Optional) -->
+  <section class="card">
+    <h2>Termux SSH (Optional) <span id="termuxBadge" class="pill">--</span></h2>
+    <div id="termuxDetail" class="muted">Requires Termux (F-Droid/GitHub), openssh, and RunCommand permission.</div>
+    <div class="row">
+      <button id="btnSshStart" class="primary" type="button">Start sshd</button>
+      <button id="btnSshStop" type="button">Stop sshd</button>
+    </div>
+    <div class="row" style="align-items:stretch;">
+      <div id="sshCmdBox" class="code-box">ssh -p 8022 100.x.y.z</div>
+      <button id="btnCopySsh" type="button" style="flex:0 0 auto;">Copy</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+(function() {
+  const PIN_KEY = 'tailscale_panel_pin';
+  let panelPin = sessionStorage.getItem(PIN_KEY) || '';
+  let selectedFile = null;
+  let dirtyFields = new Set();
+  let isDraggingSlider = false;
+  let toastTimer = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg, isError) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'show ' + (isError ? 'err' : 'ok');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = ''; }, 4000);
+  }
+
+  function showPinOverlay(message) {
+    $('pinError').textContent = message || '';
+    $('pinOverlay').classList.add('visible');
+    $('pinInput').focus();
+  }
+
+  function hidePinOverlay() {
+    $('pinError').textContent = '';
+    $('pinOverlay').classList.remove('visible');
+  }
+
+  function authHeaders(extra) {
+    const h = Object.assign({}, extra || {});
+    if (panelPin) h['X-Panel-Pin'] = panelPin;
+    return h;
+  }
+
+  async function api(path, method, body) {
+    const opts = {
+      method: method || 'GET',
+      headers: authHeaders(body !== undefined ? { 'Content-Type': 'application/json' } : {})
+    };
+    if (body !== undefined) opts.body = JSON.stringify(body);
+
+    const res = await fetch(path, opts);
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      panelPin = '';
+      sessionStorage.removeItem(PIN_KEY);
+      showPinOverlay(data.error || 'Incorrect or missing PIN');
+      throw new Error('Unauthorized');
+    }
+    if (!res.ok || data.ok === false) {
+      throw new Error(data.error || data.message || ('HTTP ' + res.status));
+    }
+    return data;
+  }
+
+  function markDirtyOnEdit(id) {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('input', () => dirtyFields.add(id));
+    el.addEventListener('change', () => dirtyFields.add(id));
+  }
+  ['autoExitEnabled','exitNodeName','graceMinutes','connectVpnOnTrigger','disconnectVpnOnExit','chargeAlertEnabled','chargeAlertPercent'].forEach(markDirtyOnEdit);
+
+  function setIfNotDirty(id, prop, val) {
+    const el = $(id);
+    if (!el || dirtyFields.has(id) || document.activeElement === el) return;
+    el[prop] = val;
+  }
+
+  function setPill(id, text, cls) {
+    const el = $(id);
+    el.textContent = text;
+    el.className = 'pill' + (cls ? ' ' + cls : '');
+  }
+
+  function renderVolumes(volumeObj) {
+    if (isDraggingSlider || !volumeObj) return;
+    const container = $('volumeContainer');
+    container.textContent = '';
+    const order = ['music', 'ring', 'alarm', 'notification'];
+    for (const key of order) {
+      const info = volumeObj[key];
+      if (!info) continue;
+
+      const row = document.createElement('div');
+      row.className = 'vol-row';
+
+      const head = document.createElement('div');
+      head.className = 'vol-head';
+
+      const title = document.createElement('span');
+      title.textContent = key.charAt(0).toUpperCase() + key.slice(1) + ': ' + info.current + ' / ' + info.max + (info.muted ? ' (Muted)' : '');
+
+      const muteBtn = document.createElement('button');
+      muteBtn.type = 'button';
+      muteBtn.textContent = info.muted ? 'Unmute' : 'Mute';
+      muteBtn.addEventListener('click', async () => {
+        try {
+          const data = await api('/api/volume', 'POST', { stream: key, mute: !info.muted });
+          renderVolumes(data.volume);
+          showToast(data.message || 'Updated volume');
+        } catch (e) {
+          if (e.message !== 'Unauthorized') showToast(e.message, true);
+        }
+      });
+
+      head.appendChild(title);
+      head.appendChild(muteBtn);
+
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = String(info.min);
+      slider.max = String(info.max);
+      slider.value = String(info.current);
+      slider.addEventListener('pointerdown', () => { isDraggingSlider = true; });
+      slider.addEventListener('input', () => {
+        title.textContent = key.charAt(0).toUpperCase() + key.slice(1) + ': ' + slider.value + ' / ' + info.max;
+      });
+      slider.addEventListener('change', async () => {
+        isDraggingSlider = false;
+        try {
+          const data = await api('/api/volume', 'POST', { stream: key, value: Number(slider.value) });
+          renderVolumes(data.volume);
+          showToast(data.message || 'Updated volume');
+        } catch (e) {
+          if (e.message !== 'Unauthorized') showToast(e.message, true);
+        }
+      });
+
+      row.appendChild(head);
+      row.appendChild(slider);
+      container.appendChild(row);
+    }
+  }
+
+  async function refreshStatus() {
+    try {
+      const s = await api('/api/status', 'GET');
+      hidePinOverlay();
+      $('btnLock').style.display = s.pinProtected ? 'inline-block' : 'none';
+
+      setPill('pillTsIp', 'TS: ' + (s.tailscaleIp || 'disconnected'), s.tailscaleIp ? 'ok' : 'err');
+      setPill('pillWifi', s.wifiConnected ? 'Wi-Fi: ON' : 'Wi-Fi: OFF', s.wifiConnected ? 'ok' : 'warn');
+      setPill('pillCharging', s.battery && s.battery.isCharging ? ('Charging (' + s.battery.chargeSource + ')') : 'On Battery', s.battery && s.battery.isCharging ? 'ok' : '');
+      setPill('pillExit', s.exitNodeActive ? 'Exit Node: ON' : 'Exit Node: OFF', s.exitNodeActive ? 'ok' : '');
+
+      if (s.graceRemainingSeconds && s.graceRemainingSeconds > 0) {
+        const m = Math.floor(s.graceRemainingSeconds / 60);
+        const sec = s.graceRemainingSeconds % 60;
+        $('pillGrace').style.display = 'inline-block';
+        setPill('pillGrace', 'Grace: ' + m + 'm ' + sec + 's', 'warn');
+      } else {
+        $('pillGrace').style.display = 'none';
+      }
+
+      if (s.battery) {
+        setPill('battBadge', s.battery.levelPercent + '%', s.battery.isCharging ? 'ok' : '');
+        $('battBar').style.width = s.battery.levelPercent + '%';
+        $('battSource').textContent = s.battery.chargeSource;
+        $('battTemp').textContent = s.battery.temperatureCelsius.toFixed(1) + ' °C';
+        $('battVolt').textContent = s.battery.voltageMv + ' mV';
+        $('battHealth').textContent = s.battery.health;
+      }
+
+      setPill('tsInstalledBadge', s.tailscaleInstalled ? 'Tailscale Ready' : 'Not Installed', s.tailscaleInstalled ? 'ok' : 'err');
+
+      if (s.config) {
+        setIfNotDirty('autoExitEnabled', 'checked', !!s.config.autoExitEnabled);
+        setIfNotDirty('exitNodeName', 'value', s.config.exitNodeName || '');
+        setIfNotDirty('graceMinutes', 'value', s.config.exitNodeGraceMinutes ?? 0);
+        setIfNotDirty('connectVpnOnTrigger', 'checked', !!s.config.connectVpnOnTrigger);
+        setIfNotDirty('disconnectVpnOnExit', 'checked', !!s.config.disconnectVpnOnExit);
+        setIfNotDirty('chargeAlertEnabled', 'checked', !!s.config.chargeAlertEnabled);
+        setIfNotDirty('chargeAlertPercent', 'value', s.config.chargeAlertPercent ?? 80);
+      }
+
+      setPill('ringBadge', s.ringing ? 'RINGING' : 'Idle', s.ringing ? 'err' : '');
+      setPill('dndBadge', s.dndPolicyAccess ? 'DND Access: OK' : 'DND Access: Off', s.dndPolicyAccess ? 'ok' : 'warn');
+
+      $('btnRingerNormal').className = s.ringerMode === 'normal' ? 'active-choice' : '';
+      $('btnRingerVibrate').className = s.ringerMode === 'vibrate' ? 'active-choice' : '';
+      $('btnRingerSilent').className = s.ringerMode === 'silent' ? 'active-choice' : '';
+
+      renderVolumes(s.volume);
+
+      if (s.termux) {
+        const ready = s.termux.installed && s.termux.permissionGranted;
+        setPill('termuxBadge', !s.termux.installed ? 'Not Installed' : (ready ? 'Ready' : 'No Permission'), ready ? 'ok' : 'warn');
+        $('termuxDetail').textContent = !s.termux.installed
+          ? 'Termux is not installed (F-Droid / GitHub build recommended).'
+          : (!s.termux.permissionGranted
+            ? 'Grant "Run commands in Termux environment" in Tailscale Auto Exit App Permissions.'
+            : 'Termux permission granted. Ensure openssh is installed and allow-external-apps=true.');
+      }
+      $('sshCmdBox').textContent = 'ssh -p 8022 ' + (s.tailscaleIp || '100.x.y.z');
+    } catch (e) {
+      if (e.message !== 'Unauthorized') {
+        showToast('Refresh failed: ' + e.message, true);
+      }
+    }
+  }
+
+  $('pinForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    panelPin = $('pinInput').value.trim();
+    sessionStorage.setItem(PIN_KEY, panelPin);
+    await refreshStatus();
+  });
+
+  $('btnLock').addEventListener('click', () => {
+    panelPin = '';
+    sessionStorage.removeItem(PIN_KEY);
+    showPinOverlay('Panel locked');
+  });
+
+  $('btnRefresh').addEventListener('click', refreshStatus);
+
+  $('btnSaveExitConfig').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/exit-node', 'POST', {
+        action: 'save',
+        enabled: $('autoExitEnabled').checked,
+        exitNodeName: $('exitNodeName').value.trim(),
+        graceMinutes: Number($('graceMinutes').value || 0),
+        connectVpnOnTrigger: $('connectVpnOnTrigger').checked,
+        disconnectVpnOnExit: $('disconnectVpnOnExit').checked
+      });
+      ['autoExitEnabled','exitNodeName','graceMinutes','connectVpnOnTrigger','disconnectVpnOnExit'].forEach((id) => dirtyFields.delete(id));
+      showToast(res.message || 'Saved auto-exit config');
+      refreshStatus();
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  });
+
+  async function triggerExitAction(action) {
+    try {
+      const res = await api('/api/exit-node', 'POST', {
+        action,
+        exitNodeName: $('exitNodeName').value.trim()
+      });
+      showToast(res.message || 'Sent command');
+      refreshStatus();
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  }
+  $('btnEnableExitNow').addEventListener('click', () => triggerExitAction('enable_now'));
+  $('btnDisableExitNow').addEventListener('click', () => triggerExitAction('disable_now'));
+  $('btnConnectVpn').addEventListener('click', () => triggerExitAction('connect_vpn'));
+  $('btnDisconnectVpn').addEventListener('click', () => triggerExitAction('disconnect_vpn'));
+
+  $('btnSaveChargeAlert').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/charge-alert', 'POST', {
+        enabled: $('chargeAlertEnabled').checked,
+        percent: Number($('chargeAlertPercent').value || 80)
+      });
+      dirtyFields.delete('chargeAlertEnabled');
+      dirtyFields.delete('chargeAlertPercent');
+      showToast(res.message || 'Saved charge alert');
+      refreshStatus();
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  });
+
+  $('btnRingStart').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/ring', 'POST', {
+        action: 'start',
+        durationSeconds: Number($('ringDuration').value || 15)
+      });
+      showToast(res.message || 'Ringing phone');
+      refreshStatus();
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  });
+
+  $('btnRingStop').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/ring', 'POST', { action: 'stop' });
+      showToast(res.message || 'Stopped ringing');
+      refreshStatus();
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  });
+
+  async function setRinger(mode) {
+    try {
+      const res = await api('/api/ringer', 'POST', { mode });
+      showToast(res.message || ('Ringer set to ' + mode));
+      refreshStatus();
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  }
+  $('btnRingerNormal').addEventListener('click', () => setRinger('normal'));
+  $('btnRingerVibrate').addEventListener('click', () => setRinger('vibrate'));
+  $('btnRingerSilent').addEventListener('click', () => setRinger('silent'));
+
+  async function sendMedia(command) {
+    try {
+      const res = await api('/api/media', 'POST', { command });
+      showToast(res.message || ('Media: ' + command));
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  }
+  $('btnMediaPrev').addEventListener('click', () => sendMedia('previous'));
+  $('btnMediaPlayPause').addEventListener('click', () => sendMedia('play_pause'));
+  $('btnMediaNext').addEventListener('click', () => sendMedia('next'));
+  $('btnMediaStop').addEventListener('click', () => sendMedia('stop'));
+
+  $('btnSendClipboard').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/clipboard', 'POST', { text: $('clipboardText').value });
+      showToast(res.message || 'Copied to phone clipboard');
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  });
+
+  $('btnSendNotify').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/notify', 'POST', {
+        title: $('notifyTitle').value.trim(),
+        message: $('notifyMessage').value.trim(),
+        url: $('notifyUrl').value.trim()
+      });
+      showToast(res.message || 'Notification sent');
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  });
+
+  const dz = $('dropzone');
+  const fileInput = $('fileInput');
+  function pickFile(file) {
+    if (!file) return;
+    selectedFile = file;
+    $('dropLabel').textContent = file.name + ' (' + Math.ceil(file.size / 1024) + ' KB)';
+    $('uploadBar').style.width = '0%';
+  }
+  dz.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => pickFile(fileInput.files[0]));
+  dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+      pickFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  $('btnUploadFile').addEventListener('click', () => {
+    if (!selectedFile) {
+      showToast('Select a file first', true);
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/file-drop?name=' + encodeURIComponent(selectedFile.name), true);
+    if (panelPin) xhr.setRequestHeader('X-Panel-Pin', panelPin);
+    xhr.setRequestHeader('Content-Type', selectedFile.type || 'application/octet-stream');
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable) {
+        const pct = Math.round((ev.loaded / ev.total) * 100);
+        $('uploadBar').style.width = pct + '%';
+        $('uploadStatus').textContent = 'Uploading: ' + pct + '%';
+      }
+    };
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+      if (xhr.status === 401) {
+        panelPin = '';
+        sessionStorage.removeItem(PIN_KEY);
+        showPinOverlay(data.error || 'PIN required');
+        return;
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && data.ok !== false) {
+        $('uploadBar').style.width = '100%';
+        $('uploadStatus').textContent = data.message || 'Uploaded to Downloads/';
+        showToast(data.message || 'Saved to Downloads');
+      } else {
+        $('uploadStatus').textContent = data.error || data.message || ('Upload failed (' + xhr.status + ')');
+        showToast($('uploadStatus').textContent, true);
+      }
+    };
+    xhr.onerror = () => {
+      $('uploadStatus').textContent = 'Upload network error';
+      showToast('Upload network error', true);
+    };
+    xhr.send(selectedFile);
+  });
+
+  async function termuxAction(action) {
+    try {
+      const res = await api('/api/termux-ssh', 'POST', { action });
+      showToast(res.message || 'Sent Termux command');
+    } catch (e) {
+      if (e.message !== 'Unauthorized') showToast(e.message, true);
+    }
+  }
+  $('btnSshStart').addEventListener('click', () => termuxAction('start'));
+  $('btnSshStop').addEventListener('click', () => termuxAction('stop'));
+  $('btnCopySsh').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('sshCmdBox').textContent);
+      showToast('Copied SSH command');
+    } catch (_) {
+      showToast('Copy manually from the command box', true);
+    }
+  });
+
+  refreshStatus();
+  setInterval(() => {
+    if (!$('pinOverlay').classList.contains('visible')) {
+      refreshStatus();
+    }
+  }, 5000);
+})();
+</script>
+</body>
+</html>
