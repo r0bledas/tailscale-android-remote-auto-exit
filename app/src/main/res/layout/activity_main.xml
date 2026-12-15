@@ -44,11 +44,25 @@
                     android:text="Auto Exit Node"
                     android:textAppearance="?attr/textAppearanceTitleMedium" />
 
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/runAsExitNodeSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Run this device as exit node (recommended)" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="When ON: connects/disconnects Tailscale VPN on your triggers (enable 'Run as exit node' once in the Tailscale app and approve this device in Tailscale Admin). When OFF: routes through a remote exit node name below."
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:hint="Exit Node Name (e.g. home-server)">
+                    android:hint="Remote Exit Node Name (only if switch above is OFF)">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/exitNodeInput"
@@ -376,6 +390,21 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Open Tailscale Battery Settings" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tailscaleAdminButton"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Open Tailscale Admin (Approve Exit Node)" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Note: Exit nodes must be advertised AND approved in the Tailscale Admin Console (Machines → Edit route settings → Use as exit node)."
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/checkUpdateButton"

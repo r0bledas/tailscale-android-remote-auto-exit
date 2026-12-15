@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
                 binding.graceMinutesInput.setText(prefs.exitNodeGraceMinutes.toString())
             }
             binding.enableSwitch.isChecked = prefs.isEnabled
+            binding.runAsExitNodeSwitch.isChecked = prefs.runAsExitNodeMode
             binding.requireChargingSwitch.isChecked = prefs.requireCharging
             binding.triggerWifiSwitch.isChecked = prefs.triggerOnWifi
             binding.triggerCellularSwitch.isChecked = prefs.triggerOnCellular
@@ -108,6 +109,12 @@ class MainActivity : AppCompatActivity() {
             prefs.cellularExitNodeName = text?.toString()?.trim() ?: ""
         }
 
+        binding.runAsExitNodeSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (isSyncingUi) return@setOnCheckedChangeListener
+            prefs.runAsExitNodeMode = isChecked
+            MonitorService.refresh(this)
+        }
+
         binding.requireChargingSwitch.setOnCheckedChangeListener { _, isChecked ->
             if (isSyncingUi) return@setOnCheckedChangeListener
             prefs.requireCharging = isChecked
@@ -140,11 +147,11 @@ class MainActivity : AppCompatActivity() {
 
         binding.enableSwitch.setOnCheckedChangeListener { _, isChecked ->
             if (isSyncingUi) return@setOnCheckedChangeListener
-            if (isChecked && prefs.exitNodeName.isBlank()) {
+            if (isChecked && !prefs.runAsExitNodeMode && prefs.exitNodeName.isBlank()) {
                 isSyncingUi = true
                 binding.enableSwitch.isChecked = false
                 isSyncingUi = false
-                Toast.makeText(this, "Enter an exit node name first", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Enter a remote exit node name first", Toast.LENGTH_SHORT).show()
                 return@setOnCheckedChangeListener
             }
 
@@ -184,9 +191,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.testEnableButton.setOnClickListener {
+            if (prefs.runAsExitNodeMode) {
+                TailscaleController.connectVpn(this)
+                Toast.makeText(this, "Sent CONNECT_VPN (running this device as exit node)", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val node = prefs.exitNodeName.trim()
             if (node.isEmpty()) {
-                Toast.makeText(this, "Enter an exit node name first", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Enter a remote exit node name first", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             if (prefs.connectVpnOnTrigger) {
@@ -197,6 +209,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.testDisableButton.setOnClickListener {
+            if (prefs.runAsExitNodeMode) {
+                TailscaleController.disconnectVpn(this)
+                Toast.makeText(this, "Sent DISCONNECT_VPN (stopped device exit node)", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             TailscaleController.setExitNode(this, "")
             if (prefs.disconnectVpnOnExit) {
                 TailscaleController.disconnectVpn(this)
@@ -219,6 +236,13 @@ class MainActivity : AppCompatActivity() {
             } else {
                 Toast.makeText(this, "Tailscale (com.tailscale.ipn) is not installed", Toast.LENGTH_SHORT).show()
             }
+        }
+
+        binding.tailscaleAdminButton.setOnClickListener {
+            startActivitySafe(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://login.tailscale.com/admin/machines")),
+                "Open https://login.tailscale.com/admin/machines in your browser"
+            )
         }
 
         binding.checkUpdateButton.setOnClickListener {

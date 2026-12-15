@@ -333,8 +333,12 @@
       <span>Enable Auto Exit Node</span>
       <input id="autoExitEnabled" type="checkbox" />
     </label>
+    <label class="check">
+      <span>Run this device as exit node (default)</span>
+      <input id="runAsExitNodeMode" type="checkbox" />
+    </label>
     <label class="field">
-      Exit Node Name / MagicDNS
+      Remote Exit Node Name (only if above is OFF)
       <input id="exitNodeName" type="text" placeholder="e.g. home-server" />
     </label>
     <label class="field">
@@ -377,6 +381,9 @@
     <div class="row">
       <button id="btnConnectVpn" type="button">Connect VPN</button>
       <button id="btnDisconnectVpn" type="button">Disconnect VPN</button>
+    </div>
+    <div class="muted">
+      Exit node not routing? Approve it in <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener" style="color:var(--accent);">Tailscale Admin → Machines → Edit route settings → Use as exit node</a>.
     </div>
   </section>
 
@@ -657,6 +664,7 @@
 
       if (s.config) {
         setIfNotDirty('autoExitEnabled', 'checked', !!s.config.autoExitEnabled);
+        setIfNotDirty('runAsExitNodeMode', 'checked', s.config.runAsExitNodeMode !== false);
         setIfNotDirty('exitNodeName', 'value', s.config.exitNodeName || '');
         setIfNotDirty('cellularExitNodeName', 'value', s.config.cellularExitNodeName || '');
         setIfNotDirty('graceMinutes', 'value', s.config.exitNodeGraceMinutes ?? 0);
@@ -716,6 +724,7 @@
       const res = await api('/api/exit-node', 'POST', {
         action: 'save',
         enabled: $('autoExitEnabled').checked,
+        runAsExitNodeMode: $('runAsExitNodeMode').checked,
         exitNodeName: $('exitNodeName').value.trim(),
         cellularExitNodeName: $('cellularExitNodeName').value.trim(),
         graceMinutes: Number($('graceMinutes').value || 0),
@@ -726,7 +735,7 @@
         connectVpnOnTrigger: $('connectVpnOnTrigger').checked,
         disconnectVpnOnExit: $('disconnectVpnOnExit').checked
       });
-      ['autoExitEnabled','exitNodeName','cellularExitNodeName','graceMinutes','requireCharging','triggerOnWifi','triggerOnCellular','minBatteryPercent','connectVpnOnTrigger','disconnectVpnOnExit'].forEach((id) => dirtyFields.delete(id));
+      ['autoExitEnabled','runAsExitNodeMode','exitNodeName','cellularExitNodeName','graceMinutes','requireCharging','triggerOnWifi','triggerOnCellular','minBatteryPercent','connectVpnOnTrigger','disconnectVpnOnExit'].forEach((id) => dirtyFields.delete(id));
       showToast(res.message || 'Saved auto-exit config');
       refreshStatus();
     } catch (e) {

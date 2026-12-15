@@ -1,7 +1,7 @@
 # Tailscale Android Remote & Auto-Exit
 
 A lightweight, privacy-conscious Android app built for **stock, unrooted GrapheneOS / Android** that combines:
-1. **Customizable Auto-Exit Node Automation** — automatically enables a Tailscale exit node based on any combination of **Wi-Fi**, **Cellular / Mobile Data**, **Require Charging**, and **Minimum Battery %** (0–100%), with an optional **Cellular exit node override** and **grace period** (0–120 min) so brief disconnects don't flap your connection.
+1. **Customizable Auto-Exit Node Automation** — defaults to **Run This Device as Exit Node** (automatically connects/disconnects Tailscale VPN so your Android/GrapheneOS device serves as an exit node when your rules match), with an optional mode to connect to a remote exit node. Trigger on any combination of **Wi-Fi**, **Cellular / Mobile Data**, **Require Charging**, and **Minimum Battery %** (0–100%), with an optional **grace period** (0–120 min).
 2. **Tailscale-Only Web Control Panel** (`http://100.x.y.z:8765`) — bound strictly to your Tailscale IPv4 address (`100.64.0.0/10` on `tun0` / `TRANSPORT_VPN`), letting other devices on your tailnet inspect live telemetry and trigger practical Android actions with zero cloud dependencies.
 3. **GrapheneOS Quick Settings Tile** — toggle Auto-Exit directly from the pull-down shade.
 
@@ -49,4 +49,5 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`
 3. *(Optional)* Add the **Auto Exit** Quick Settings tile from the pull-down shade.
 4. *(Optional for Silent Mode)* Tap **DND Access** in the app to grant Do Not Disturb access so the web panel can toggle Silent mode.
 5. *(Optional for Termux SSH)* Install Termux (F-Droid or GitHub Releases), run `pkg install openssh`, add `allow-external-apps=true` to `~/.termux/termux.properties`, grant **Run commands in Termux environment** under **Settings → Apps → Tailscale Android Remote & Auto-Exit → Permissions → Additional permissions**, and set Termux battery usage to **Unrestricted**.
-6. Connect Tailscale on your phone, enable the Web Panel (and optionally set a PIN), and open the displayed `http://100.x.y.z:8765` URL from another device on your tailnet.
+6. **Approve your exit node in Tailscale Admin**: Open `https://login.tailscale.com/admin/machines` → `...` on your exit node → **Edit route settings** → enable **Use as exit node** (and ensure tailnet ACLs allow `autogroup:internet:*`).
+7. Connect Tailscale on your phone, enable the Web Panel (and optionally set a PIN), and open the displayed `http://100.x.y.z:8765` URL from another device on your tailnet.

@@ -14,7 +14,7 @@ class AutoExitTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val prefs = Prefs(this)
-        if (!prefs.isEnabled && prefs.exitNodeName.isBlank()) {
+        if (!prefs.isEnabled && !prefs.runAsExitNodeMode && prefs.exitNodeName.isBlank()) {
             syncTile(subtitleOverride = "Set exit node in app")
             return
         }
@@ -39,6 +39,7 @@ class AutoExitTileService : TileService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = subtitleOverride ?: when {
                 !prefs.isEnabled -> "Off"
+                prefs.runAsExitNodeMode -> "This device"
                 prefs.exitNodeName.isNotBlank() -> prefs.exitNodeName
                 else -> "On"
             }

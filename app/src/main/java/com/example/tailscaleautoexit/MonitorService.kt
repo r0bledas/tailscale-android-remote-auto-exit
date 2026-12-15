@@ -491,11 +491,19 @@ class MonitorService : Service() {
         val shouldEnable = isTriggerConditionMet()
         if (shouldEnable) {
             cancelPendingGraceTimer()
-            val desiredNode = resolveTargetExitNode()
-            if (lastExitNodeActive != true || (desiredNode.isNotEmpty() && desiredNode != activeExitNodeName)) {
-                lastExitNodeActive = true
-                activeExitNodeName = desiredNode
-                enableExitNodeNow(desiredNode)
+            if (prefs.runAsExitNodeMode) {
+                if (lastExitNodeActive != true) {
+                    lastExitNodeActive = true
+                    activeExitNodeName = "this-device"
+                    enableExitNodeNow()
+                }
+            } else {
+                val desiredNode = resolveTargetExitNode()
+                if (lastExitNodeActive != true || (desiredNode.isNotEmpty() && desiredNode != activeExitNodeName)) {
+                    lastExitNodeActive = true
+                    activeExitNodeName = desiredNode
+                    enableExitNodeNow(desiredNode)
+                }
             }
         } else {
             cancelPendingEnableExitNode()
@@ -532,6 +540,11 @@ class MonitorService : Service() {
 
     private fun enableExitNodeNow(overrideNode: String? = null) {
         cancelPendingEnableExitNode()
+        if (prefs.runAsExitNodeMode) {
+            TailscaleController.connectVpn(this)
+            return
+        }
+
         val exitNode = (overrideNode ?: resolveTargetExitNode()).trim()
         val vpnUp = TailscaleNetworkUtils.findTailscaleIpv4(connectivityManager) != null
 
@@ -565,6 +578,10 @@ class MonitorService : Service() {
     private fun disableExitNodeNow() {
         cancelPendingEnableExitNode()
         activeExitNodeName = null
+        if (prefs.runAsExitNodeMode) {
+            TailscaleController.disconnectVpn(this)
+            return
+        }
         val vpnUp = TailscaleNetworkUtils.findTailscaleIpv4(connectivityManager) != null
         if (vpnUp) {
             TailscaleController.setExitNode(this, "")
@@ -680,6 +697,7 @@ class MonitorService : Service() {
                 "config",
                 JSONObject()
                     .put("autoExitEnabled", prefs.isEnabled)
+                    .put("runAsExitNodeMode", prefs.runAsExitNodeMode)
                     .put("exitNodeName", prefs.exitNodeName)
                     .put("cellularExitNodeName", prefs.cellularExitNodeName)
                     .put("exitNodeGraceMinutes", prefs.exitNodeGraceMinutes)
@@ -711,18 +729,24 @@ class MonitorService : Service() {
                     } else {
                         prefs.isEnabled
                     }
+                    val runAsExitNode = if (body.has("runAsExitNodeMode")) {
+                        body.optBoolean("runAsExitNodeMode")
+                    } else {
+                        prefs.runAsExitNodeMode
+                    }
                     val nodeName = if (body.has("exitNodeName")) {
                         body.optString("exitNodeName", "").trim()
                     } else {
                         prefs.exitNodeName
                     }
 
-                    if (requestedEnabled && nodeName.isEmpty()) {
+                    if (requestedEnabled && !runAsExitNode && nodeName.isEmpty()) {
                         return 400 to JSONObject()
                             .put("ok", false)
-                            .put("error", "Enter an exit node name before enabling Auto Exit")
+                            .put("error", "Enter an exit node name before enabling Remote Exit Node mode")
                     }
 
+                    prefs.runAsExitNodeMode = runAsExitNode
                     prefs.exitNodeName = nodeName
                     if (body.has("cellularExitNodeName")) {
                         prefs.cellularExitNodeName = body.optString("cellularExitNodeName", "").trim()
@@ -758,6 +782,16 @@ class MonitorService : Service() {
                 }
 
                 "enable_now" -> {
+                    if (prefs.runAsExitNodeMode) {
+                        cancelPendingGraceTimer()
+                        lastExitNodeActive = true
+                        activeExitNodeName = "this-device"
+                        enableExitNodeNow()
+                        updateNotification()
+                        return 200 to JSONObject()
+                            .put("ok", true)
+                            .put("message", "Connected Tailscale VPN (running this device as exit node)")
+                    }
                     val providedNode = body.optString("exitNodeName", "").trim()
                     val targetNode = providedNode.ifEmpty { prefs.exitNodeName.trim() }
                     if (targetNode.isEmpty()) {

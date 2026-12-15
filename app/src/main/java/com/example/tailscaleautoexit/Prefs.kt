@@ -9,6 +9,10 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean("enabled", false)
         set(value) = prefs.edit().putBoolean("enabled", value).apply()
 
+    var runAsExitNodeMode: Boolean
+        get() = prefs.getBoolean("run_as_exit_node_mode", true)
+        set(value) = prefs.edit().putBoolean("run_as_exit_node_mode", value).apply()
+
     var exitNodeName: String
         get() = prefs.getString("exit_node_name", "") ?: ""
         set(value) = prefs.edit().putString("exit_node_name", value.trim()).apply()
